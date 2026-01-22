@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <title>CheeseMatch Pro Overlay</title>
+  <style>
+    /* --- CSS CORE --- */
+    :root{
+      --bg:#070a12;
+      --panel:rgba(255,255,255,0.06);
+      --line:rgba(255,255,255,0.12);
+      --txt:rgba(255,255,255,0.95);
+      --muted:rgba(255,255,255,0.60);
+      --accent:#38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.4);
+      --ok:#4ade80;
+      --mono: "SF Mono", "Fira Code", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --radius:20px;
+    }
+
+    *{ box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+    html,body{ height:100%; }
+    body{
+      margin:0; font-family:var(--sans); color:var(--txt);
+      background: #050505;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(56,189,248,0.15) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(74,222,128,0.1) 0px, transparent 50%);
+      overflow-x: hidden;
+    }
+
+    /* --- HEADER --- */
+    .top{
+      padding: 16px 20px;
+      border-bottom:1px solid var(--line);
+      background: rgba(7, 10, 18, 0.85);
+      position:sticky; top:0; backdrop-filter: blur(12px);
+      z-index: 50;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand{ display:flex; gap:12px; align-items:center; }
+    .logo{
+      width:40px; height:40px; border-radius:12px;
+      display:grid; place-items:center;
+      border:1px solid var(--line);
+      background: linear-gradient(135deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02));
+      font-weight:900; color: var(--accent);
+    }
+    .title h1{ margin:0; font-size:18px; letter-spacing:-0.5px; }
+    .title p{ margin:2px 0 0; color:var(--muted); font-size:12px; }
+    .badge { font-size:10px; padding:4px 8px; border-radius:99px; border:1px solid var(--accent); color:var(--accent); background:rgba(56,189,248,0.1); }
+
+    .wrap{ padding: 20px; display:grid; grid-template-columns: 1fr 1fr; gap:20px; max-width: 1200px; margin: 0 auto; }
+    .full-width { grid-column: 1 / -1; }
+
+    /* --- PAINÉIS --- */
+    .panel{
+      border:1px solid var(--line); background: var(--panel);
+      border-radius:var(--radius); padding:20px;
+      box-shadow:0 20px 40px -10px rgba(0,0,0,0.5);
+      display: flex; flex-direction: column;
+    }
+    .panelHead{ display:flex; justify-content:space-between; margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid rgba(255,255,255,0.08); }
+    h2{ margin:0; font-size:16px; font-weight: 700; }
+    h3{ margin:18px 0 12px; font-size:13px; color:var(--muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
+
+    /* --- BOTÕES --- */
+    .btn{
+      padding:12px 20px; border-radius:14px;
+      border:1px solid var(--line); background:rgba(255,255,255,0.05);
+      color:var(--txt); cursor:pointer; transition: all .2s;
+      font-weight:600; font-size: 14px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn:disabled{ opacity:0.5; cursor:not-allowed; }
+    .btn.primary{
+      border-color: rgba(56,189,248,0.3);
+      background: linear-gradient(180deg, rgba(56,189,248,0.2), rgba(56,189,248,0.05));
+      color: var(--accent);
+    }
+    .btn.primary:hover:not(:disabled){ border-color: var(--accent); box-shadow: 0 0 20px var(--accent-glow); }
+
+    /* --- DROPZONE --- */
+    .dropzone{
+      border:2px dashed rgba(255,255,255,0.15); background:rgba(0,0,0,0.2);
+      border-radius:18px; padding:24px;
+      display:flex; flex-direction: column; align-items:center; gap:16px; text-align: center;
+    }
+    .dzActions { display: flex; gap: 10px; width: 100%; justify-content: center; flex-wrap: wrap; }
+    label.btn { width: auto; }
+
+    /* --- CÂMERA MODAL (NOVO) --- */
+    .cam-modal {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: #000; z-index: 9999;
+      display: flex; flex-direction: column;
+      animation: fadeIn 0.3s ease;
+    }
+    .hidden { display: none !important; }
+    
+    @keyframes fadeIn { from{opacity:0; transform:scale(0.95);} to{opacity:1; transform:scale(1);} }
+
+    .cam-view {
+      flex: 1; position: relative; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+    }
+    video { 
+      width: 100%; height: 100%; 
+      object-fit: cover; /* Tela cheia imersiva */
+    }
+
+    .cam-controls {
+      position: absolute; bottom: 30px; left: 0; width: 100%;
+      display: flex; justify-content: center; align-items: center; gap: 40px;
+      z-index: 100;
+    }
+    
+    .shutter {
+      width: 72px; height: 72px; border-radius: 50%;
+      background: white; border: 4px solid rgba(0,0,0,0.2);
+      box-shadow: 0 0 0 4px rgba(255,255,255,0.3);
+      cursor: pointer; transition: transform 0.1s;
+    }
+    .shutter:active { transform: scale(0.9); background: #ddd; }
+    
+    .btn-close-cam {
+      position: absolute; top: 20px; right: 20px;
+      width: 40px; height: 40px; border-radius: 50%;
+      background: rgba(0,0,0,0.5); border: none; color: white;
+      font-size: 20px; cursor: pointer; z-index: 101;
+      display: grid; place-items: center; backdrop-filter: blur(4px);
+    }
+
+    /* --- PREVIEWS & RESULT --- */
+    .previews{ margin-top:20px; display:flex; justify-content: center; gap:20px; }
+    .card-mini { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .card-mini span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    canvas{ width:64px; height:64px; border-radius:8px; border:1px solid rgba(255,255,255,0.2); image-rendering: pixelated; background: #000; }
+
+    .result{
+      background: linear-gradient(180deg, rgba(56,189,248,0.08), rgba(0,0,0,0));
+      border: 1px solid rgba(56,189,248,0.2); border-radius:18px; padding:20px;
+      min-height: 160px; display: flex; align-items: center; justify-content: center;
+    }
+    .hero { display: flex; gap: 20px; align-items: flex-start; width: 100%; }
+    .hero__img { flex: 0 0 110px; height: 110px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); }
+    .hero__img img { width: 100%; height: 100%; object-fit: cover; }
+    .hero__txt { flex: 1; }
+    .kicker { font-size: 10px; color: var(--accent); font-weight: 800; text-transform: uppercase; margin-bottom: 4px; }
+    .hero .title { font-size: 24px; font-weight: 800; margin: 0 0 6px; }
+    .hero .desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    .split{ margin-top:10px; display:grid; grid-template-columns: 1fr 1fr; gap:20px; }
+    .grid{ display:grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap:12px; }
+    .item{ background: rgba(255,255,255,0.03); border-radius: 12px; overflow: hidden; transition: 0.2s; }
+    .item:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .item img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+    .item div { padding: 8px; font-size: 11px; text-align: center; font-weight: 600; }
+
+    .math-panel { font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .formula-box { background: rgba(0,0,0,0.3); border: 1px dashed var(--line); padding: 15px; border-radius: 12px; font-family: var(--mono); text-align: center; color: var(--accent); margin: 15px 0; }
+
+    .foot { text-align: center; padding: 30px 20px; color: var(--muted); font-size: 11px; opacity: 0.5; }
+
+    @media (max-width: 850px){
+      .wrap{ grid-template-columns:1fr; }
+      .split{ grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo">CM</div>
+      <div class="title">
+        <h1>CheeseMatch</h1>
+        <p>Pro Analysis Tool</p>
+      </div>
+    </div>
+    <div class="badge">v3.1 Overlay</div>
+  </header>
+
+  <div id="camModal" class="cam-modal hidden">
+    <button id="closeCam" class="btn-close-cam">✕</button>
+    
+    <div class="cam-view">
+      <video id="video" playsinline autoplay muted></video>
+    </div>
+
+    <div class="cam-controls">
+      <button id="snap" class="shutter"></button>
+    </div>
+  </div>
+
+  <main class="wrap">
+    
+    <section class="panel">
+      <div class="panelHead">
+        <h2>1. Captura Espectral</h2>
+        <span style="font-size:18px; opacity:0.5">📸</span>
+      </div>
+
+      <div id="dropzone" class="dropzone">
+        <div class="dzTitle">Nova Análise</div>
+        <div class="dzSub">Envie uma foto ou use a câmera</div>
+        <div class="dzActions">
+          <label class="btn ghost" for="file">📁 Upload</label>
+          <input id="file" class="hidden" type="file" accept="image/*" />
+          <button id="openCam" class="btn primary" type="button">📷 Câmera</button>
+        </div>
+      </div>
+
+      <div class="previews">
+        <div class="card-mini">
+          <canvas id="userCanvas" width="64" height="64"></canvas>
+          <span>Amostra</span>
+        </div>
+        <div class="card-mini">
+          <canvas id="bestCanvas" width="64" height="64"></canvas>
+          <span>Referência</span>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:20px;">
+        <button id="run" class="btn primary" style="width:100%" disabled>
+          🔍 Analisar Matriz
+        </button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panelHead">
+        <h2>2. Diagnóstico</h2>
+        <span style="font-size:18px; opacity:0.5">📊</span>
+      </div>
+
+      <div id="result" class="result muted">
+        <div style="text-align:center; opacity:0.5;">Aguardando dados...</div>
+      </div>
+
+      <div class="split">
+        <div>
+          <h3>Harmonizar (Comer)</h3>
+          <div id="eat" class="grid"></div>
+        </div>
+        <div>
+          <h3>Harmonizar (Beber)</h3>
+          <div id="drink" class="grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel full-width">
+      <div class="panelHead"><h2>3. Metodologia & Cálculo</h2></div>
+      <div class="math-panel">
+        <p>Utiliza <strong>Normalização L2</strong> para mitigar variações de luminosidade. Comparação via Distância Euclidiana.</p>
+        <div class="formula-box">d(A,B) = √ [ Σ ( Aᵢ/‖A‖ - Bᵢ/‖B‖ )² ]</div>
+        <div id="liveMath" style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; font-family:var(--mono); font-size:11px; background:rgba(0,0,0,0.2); padding:10px; border-radius:8px;">
+          <div>Distância (d): <span id="mathDist" style="color:var(--accent)">—</span></div>
+          <div>Confiança: <span id="mathConf" style="color:var(--ok)">—</span></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">CheeseMatch Pro v3.1 • Requer HTTPS ou Localhost.</footer>
+
+  <script>
+    /* --- CONFIG & DADOS --- */
+    const SIZE = 64; 
+    
+    const DB = [
+      {
+        id: "brie", name: "Brie de Meaux", img: "https://placehold.co/400x300/e2e2e2/333?text=Brie",
+        desc: "Pasta mole, crosta florida. Notas de cogumelo e avelã.",
+        eat: ["Baguete", "Geleia de Figo"], drink: ["Champagne", "Pinot Noir"]
+      },
+      {
+        id: "gorgo", name: "Gorgonzola Dolce", img: "https://placehold.co/400x300/dbeafe/333?text=Gorgonzola",
+        desc: "Azul cremoso italiano. Sabor doce e levemente picante.",
+        eat: ["Mel", "Pera"], drink: ["Porto", "Stout"]
+      },
+      {
+        id: "parma", name: "Parmigiano Reggiano", img: "https://placehold.co/400x300/fef3c7/333?text=Parmigiano",
+        desc: "O rei dos queijos. Granulado, umami intenso.",
+        eat: ["Aceto Balsamico", "Presunto Cru"], drink: ["Chianti", "Lambrusco"]
+      },
+      {
+        id: "cheddar", name: "Vintage Cheddar", img: "https://placehold.co/400x300/fbbf24/333?text=Cheddar",
+        desc: "Inglês clássico. Firme, terroso e persistente.",
+        eat: ["Maçã Verde", "Crackers"], drink: ["IPA", "Sidra"]
+      }
+    ];
+
+    const $ = s => document.querySelector(s);
+    const els = {
+      file: $("#file"), run: $("#run"), uCanvas: $("#userCanvas"), bCanvas: $("#bestCanvas"),
+      res: $("#result"), eat: $("#eat"), drink: $("#drink"),
+      dropzone: $("#dropzone"), 
+      // Câmera Elements
+      modal: $("#camModal"), video: $("#video"), openCam: $("#openCam"), closeCam: $("#closeCam"), snap: $("#snap"),
+      mathDist: $("#mathDist"), mathConf: $("#mathConf")
+    };
+
+    let refCache = new Map();
+    let stream = null;
+
+    /* --- ALGORITMO (Normalização L2) --- */
+    function loadImage(src) {
+      return new Promise((resolve,reject)=>{
+        const img=new Image(); img.crossOrigin="Anonymous";
+        img.onload=()=>resolve(img); img.onerror=()=>reject(); img.src=src;
+      });
+    }
+
+    function drawImg(img, cvs) {
+      const ctx = cvs.getContext("2d",{willReadFrequently:true});
+      ctx.clearRect(0,0,SIZE,SIZE);
+      const iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
+      const scale=Math.max(SIZE/iw, SIZE/ih);
+      const sw=SIZE/scale, sh=SIZE/scale;
+      const sx=(iw-sw)/2, sy=(ih-sh)/2;
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, SIZE, SIZE);
+      return ctx.getImageData(0,0,SIZE,SIZE);
+    }
+
+    function imgToNormVec(imgData) {
+      const d=imgData.data; const vec=new Float32Array(SIZE*SIZE*3);
+      let j=0, sumSq=0;
+      for(let i=0; i<d.length; i+=4){
+        vec[j]=d[i]; vec[j+1]=d[i+1]; vec[j+2]=d[i+2];
+        sumSq+=vec[j]**2 + vec[j+1]**2 + vec[j+2]**2; j+=3;
+      }
+      const mag=Math.sqrt(sumSq)||1;
+      for(let k=0; k<vec.length; k++) vec[k]/=mag;
+      return vec;
+    }
+
+    async function getRef(item) {
+      if(refCache.has(item.id)) return refCache.get(item.id);
+      const c=document.createElement("canvas"); c.width=SIZE; c.height=SIZE;
+      let vec;
+      try{
+        const img=await loadImage(item.img); const data=drawImg(img,c);
+        vec=imgToNormVec(data);
+      }catch(e){
+        // Fallback CORS
+        const t=new Float32Array(SIZE*SIZE*3); let s=0;
+        for(let i=0; i<t.length; i++){ t[i]=Math.random(); s+=t[i]**2; }
+        const m=Math.sqrt(s); for(let i=0; i<t.length; i++) t[i]/=m;
+        vec=t;
+      }
+      const pack={vec,canvas:c}; refCache.set(item.id,pack); return pack;
+    }
+
+    /* --- UI LOGIC --- */
+    function haptic() { if(navigator.vibrate) navigator.vibrate(40); }
+
+    async function handleFile(file) {
+      if(!file) return;
+      els.run.disabled=true;
+      const url=URL.createObjectURL(file);
+      const img=new Image();
+      img.onload=()=>{
+        drawImg(img, els.uCanvas);
+        URL.revokeObjectURL(url);
+        els.run.disabled=false;
+        els.res.innerHTML='<div style="text-align:center; opacity:0.5;">Imagem carregada. Clique em Analisar.</div>';
+        els.eat.innerHTML=""; els.drink.innerHTML="";
+        els.bCanvas.getContext("2d").clearRect(0,0,SIZE,SIZE);
+      };
+      img.src=url;
+    }
+
+    // --- CÂMERA OVERLAY LOGIC ---
+    async function toggleCam(active) {
+      if(active) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: "environment" }, audio:false 
+          });
+          els.video.srcObject = stream;
+          els.modal.classList.remove("hidden"); // Mostra overlay
+        } catch(e) { alert("Erro ao abrir câmera: " + e.message); }
+      } else {
+        if(stream) stream.getTracks().forEach(t => t.stop());
+        els.modal.classList.add("hidden"); // Esconde overlay
+        stream = null;
+      }
+    }
+
+    els.snap.onclick = () => {
+      haptic();
+      const cvs = document.createElement("canvas");
+      cvs.width = els.video.videoWidth; cvs.height = els.video.videoHeight;
+      cvs.getContext("2d").drawImage(els.video, 0, 0);
+      cvs.toBlob(b => {
+        handleFile(new File([b], "snap.jpg", {type:"image/jpeg"}));
+        toggleCam(false);
+      }, "image/jpeg", 0.9);
+    };
+
+    els.run.onclick = async () => {
+      haptic();
+      els.run.disabled=true;
+      const uData=els.uCanvas.getContext("2d").getImageData(0,0,SIZE,SIZE);
+      const uVec=imgToNormVec(uData);
+
+      let rank=[];
+      for(let item of DB) {
+        const ref=await getRef(item);
+        let dist=0; for(let i=0; i<uVec.length; i++) dist+=(uVec[i]-ref.vec[i])**2;
+        dist=Math.sqrt(dist);
+        rank.push({item, dist, refCanvas:ref.canvas});
+      }
+      rank.sort((a,b)=>a.dist-b.dist);
+      const best=rank[0];
+      const conf=Math.max(0, 1-(best.dist/1.4));
+
+      els.bCanvas.getContext("2d").drawImage(best.refCanvas,0,0);
+      els.res.innerHTML = `
+        <div class="hero">
+          <div class="hero__img"><img src="${best.item.img}"></div>
+          <div class="hero__txt">
+            <div class="kicker">Match: ${(conf*100).toFixed(1)}%</div>
+            <h3 class="title">${best.item.name}</h3>
+            <div class="desc">${best.item.desc}</div>
+          </div>
+        </div>`;
+      
+      const mockImg = (txt) => `<div class="item"><img src="https://placehold.co/150?text=${txt}"><div>${txt}</div></div>`;
+      els.eat.innerHTML = best.item.eat.map(x=>mockImg(x)).join("");
+      els.drink.innerHTML = best.item.drink.map(x=>mockImg(x)).join("");
+
+      els.mathDist.textContent=best.dist.toFixed(4);
+      els.mathConf.textContent=(conf*100).toFixed(1)+"%";
+      els.run.disabled=false;
+    };
+
+    els.file.onchange=e=>handleFile(e.target.files[0]);
+    els.openCam.onclick=()=>toggleCam(true);
+    els.closeCam.onclick=()=>toggleCam(false);
+    
+    // Drag & Drop
+    const dz=els.dropzone;
+    dz.ondragover=e=>{e.preventDefault();};
+    dz.ondrop=e=>{e.preventDefault(); handleFile(e.dataTransfer.files[0]);};
+
+  </script>
+</body>
+</html>
